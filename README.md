@@ -1,0 +1,82 @@
+# Codex Antigravity Bridge
+
+面向 [codex-proxy-rs](https://github.com/zyycn/codex-proxy-rs) v3.56+ 的社区桥接插件，让 Codex 等使用 OpenAI Responses 协议的客户端调用 Antigravity（反重力）模型。
+
+插件通过 HTTP 中间件连接客户端的 Responses 请求与网关内部的原生 GenAI / Antigravity 模型。
+
+## 功能
+
+根据随包提供的插件清单，v0.2.3 提供以下能力：
+
+- 桥接 Responses HTTP 请求与 `/v1/responses` WebSocket 连接。
+- 自动发现当前 Client Key 可用的模型，并可向 Codex 模型目录注入 GenAI / Antigravity 模型。
+- 支持思考档位变体路由。
+- 通过 `includeModels` 和 `excludeModels` 控制参与桥接的模型。
+- 可选择移除、转移或保留 Codex 系统指令。
+
+## 版本与平台
+
+| 项目 | 内容 |
+| --- | --- |
+| 插件 ID | `community.codex-antigravity-bridge` |
+| 当前发布版本 | `0.2.3` |
+| 宿主版本范围（清单声明） | `codex-proxy-rs >=3.56.0, <4.0.0` |
+| 安装包平台 | Linux x86_64，目标 `x86_64-unknown-linux-gnu` |
+| 运行方式 | `trustedProcess` |
+
+本仓库当前提供预编译插件包、插件清单和使用说明；所提供的安装包不包含源码。
+
+## 安装
+
+1. 从 [v0.2.3 Release](https://github.com/Sndeok/codex-antigravity-bridge/releases/tag/v0.2.3) 下载 `community.codex-antigravity-bridge-0.2.3-x86_64-unknown-linux-gnu.tar.gz`。
+2. 在 codex-proxy-rs 管理端打开“插件管理”，选择安装并上传该包。
+3. 通过预检后，确认插件信息，完成安装并启用。
+4. 使用已授权 Antigravity 模型的 Client Key 接入网关，在客户端选择对应模型。
+
+支持 GitHub 来源安装的宿主，也可填写仓库 `Sndeok/codex-antigravity-bridge`，并指定标签 `v0.2.3`。
+
+安装与配置入口以宿主的[插件使用文档](https://github.com/zyycn/codex-proxy-rs/blob/main/docs/plugins.md)为准。
+
+## 配置
+
+默认配置如下：
+
+```json
+{
+  "catalogCacheSeconds": 15,
+  "enableWebSocket": true,
+  "excludeModels": [],
+  "includeModels": [],
+  "injectCodexCatalog": true,
+  "systemInstructionMode": "strip"
+}
+```
+
+| 参数 | 说明 |
+| --- | --- |
+| `catalogCacheSeconds` | 按 Client Key 缓存模型目录的秒数，范围为 0–300；0 表示不缓存。 |
+| `enableWebSocket` | 接管 `GET /v1/responses` WebSocket 连接以支持 Antigravity 模型。 |
+| `includeModels` | 仅桥接指定的 GenAI 模型；空数组表示桥接当前 Key 授权的全部非原生 Responses 的 GenAI 模型。 |
+| `excludeModels` | 跳过指定模型的桥接。 |
+| `injectCodexCatalog` | 向 Codex 的 `/v1/models?client_version=...` 目录注入当前 Key 可用的 GenAI / Antigravity 模型。 |
+| `systemInstructionMode` | `strip`：移除系统指令；`move_to_user`：移入首条用户消息；`preserve`：保留到 `systemInstruction`。 |
+
+完整字段定义见 [plugin.json](plugin.json)。
+
+## 校验安装包
+
+Release 附带 `SHA256SUMS`。将它与安装包放在同一目录后执行：
+
+```bash
+sha256sum -c SHA256SUMS
+```
+
+v0.2.3 Linux x86_64 安装包的 SHA-256：
+
+```text
+552f303959e4a4ccbda3aab4dcd88e9002f95168bd526f0b44b2c601533ee956
+```
+
+## 许可证
+
+随包提供的 `plugin.json` 声明插件许可证为 `Apache-2.0`。
