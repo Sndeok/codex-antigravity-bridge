@@ -14,7 +14,6 @@
   "runtime": "trustedProcess",
   "contributes": {
     "middleware": {
-      "id": "community.codex-antigravity-bridge.middleware",
       "version": 6,
       "stages": [
         "http"
@@ -28,69 +27,56 @@
     }
   },
   "configurationSchema": {
-    "additionalProperties": false,
+    "type": "object",
     "properties": {
-      "catalogCacheSeconds": {
-        "default": 15,
-        "description": "按 Client Key 缓存模型目录的秒数（0 表示不缓存）",
-        "maximum": 300,
-        "minimum": 0,
-        "type": "integer"
-      },
       "enableWebSocket": {
+        "type": "boolean",
         "default": true,
-        "description": "是否接管 GET /v1/responses WebSocket 连接以在 WS 模式下支持 Antigravity 模型（OpenAI/xAI 模型将通过内部 HTTP SSE 转发）",
-        "type": "boolean"
-      },
-      "excludeModels": {
-        "default": [],
-        "description": "可选：跳过桥接的模型列表",
-        "items": {
-          "maxLength": 256,
-          "minLength": 1,
-          "type": "string"
-        },
-        "type": "array"
-      },
-      "includeModels": {
-        "default": [],
-        "description": "可选：仅桥接列表中的 GenAI 模型（为空时桥接当前 Key 授权的全部非原生 Responses 的 GenAI 模型）",
-        "items": {
-          "maxLength": 256,
-          "minLength": 1,
-          "type": "string"
-        },
-        "type": "array"
+        "description": "是否接管 GET /v1/responses WebSocket 连接以在 WS 模式下支持 Antigravity 模型（OpenAI/xAI 模型将通过内部 HTTP SSE 转发）"
       },
       "injectCodexCatalog": {
+        "type": "boolean",
         "default": true,
-        "description": "是否向 Codex 的 GET /v1/models?client_version=... 列表注入当前 Key 可用的 GenAI/Antigravity 模型",
-        "type": "boolean"
+        "description": "是否向 Codex 的 GET /v1/models?client_version=... 列表注入当前 Key 可用的 GenAI/Antigravity 模型"
+      },
+      "catalogCacheSeconds": {
+        "type": "integer",
+        "minimum": 0,
+        "maximum": 300,
+        "default": 15,
+        "description": "按 Client Key 缓存模型目录的秒数（0 表示不缓存）"
       },
       "systemInstructionMode": {
-        "default": "strip",
-        "description": "Codex 系统指令（instructions/developer）处理策略：strip=移除以还原 v3.55/v3.56 行为并避免 v3.57+ 触发 Google 上游 429（推荐）；move_to_user=移入首条用户消息；preserve=保留到 systemInstruction",
+        "type": "string",
         "enum": [
           "strip",
           "move_to_user",
           "preserve"
         ],
-        "type": "string"
+        "default": "strip",
+        "description": "Codex 系统指令（instructions/developer）处理策略：strip=移除以还原 v3.55/v3.56 行为并避免 v3.57+ 触发 Google 上游 429（推荐）；move_to_user=移入首条用户消息；preserve=保留到 systemInstruction"
+      },
+      "includeModels": {
+        "type": "array",
+        "items": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 256
+        },
+        "default": [],
+        "description": "可选：仅桥接列表中的 GenAI 模型（为空时桥接当前 Key 授权的全部非原生 Responses 的 GenAI 模型）"
+      },
+      "excludeModels": {
+        "type": "array",
+        "items": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 256
+        },
+        "default": [],
+        "description": "可选：跳过桥接的模型列表"
       }
     },
-    "type": "object"
-  },
-  "secretFields": [],
-  "resources": {},
-  "state": [],
-  "package": {
-    "protocolVersion": 7,
-    "target": {
-      "os": "linux",
-      "architecture": "x86_64"
-    },
-    "files": {
-      "bin/plugin": "4f2bcb33bd8660b468645b19df7304ced81e8583782007aefb1b40641b16756f"
-    }
+    "additionalProperties": false
   }
 }

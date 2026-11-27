@@ -24,7 +24,7 @@
 | 安装包平台 | Linux x86_64，目标 `x86_64-unknown-linux-gnu` |
 | 运行方式 | `trustedProcess` |
 
-本仓库当前提供预编译插件包、插件清单和使用说明；所提供的安装包不包含源码。
+本仓库提供插件源码、预编译安装包、插件清单和使用说明。Rust 源码位于 `backend/src`，测试位于 `backend/tests`，打包脚本位于 `scripts/package.sh`。
 
 ## 安装
 
@@ -36,6 +36,32 @@
 使用 URL 来源安装时，可填写这个固定版本的[安装包地址](https://raw.githubusercontent.com/Sndeok/codex-antigravity-bridge/v0.2.3/packages/community.codex-antigravity-bridge-0.2.3-x86_64-unknown-linux-gnu.tar.gz)。原始安装包保存在仓库的 [packages](packages) 目录。
 
 安装与配置入口以宿主的[插件使用文档](https://github.com/zyycn/codex-proxy-rs/blob/main/docs/plugins.md)为准。
+
+## 源码
+
+可直接浏览 [Rust 源码](backend/src)，或下载 [v0.2.3 原始源码包](https://raw.githubusercontent.com/Sndeok/codex-antigravity-bridge/main/packages/codex-antigravity-bridge-0.2.3-src.tar.gz)。源码包与安装包的校验值均列在 [SHA256SUMS](SHA256SUMS) 中。
+
+## 构建与打包
+
+需要 Rust `1.99.1`（Linux 静态构建需安装 `x86_64-unknown-linux-musl` 目标）：
+
+```bash
+rustup target add x86_64-unknown-linux-musl
+
+# 1. 运行测试与静态检查
+cargo fmt --manifest-path backend/Cargo.toml --check
+cargo clippy --manifest-path backend/Cargo.toml --all-targets -- -D warnings
+cargo test --manifest-path backend/Cargo.toml
+
+# 2. 安装与 v3.56+ 匹配的打包 CLI（codex-proxy-plugin-cli）
+cargo install --locked \
+  --git https://github.com/zyycn/codex-proxy-rs.git \
+  --rev 75d0d0e0f8792007d00459648dfd17655aa8a8c5 \
+  codex-proxy-plugin-cli --root .tools
+
+# 3. 静态编译并生成 dist/*.tar.gz 与 dist/*.sha256
+PLUGIN_CLI="$PWD/.tools/bin/cpr-plugin" bash scripts/package.sh x86_64-unknown-linux-gnu
+```
 
 ## 配置
 

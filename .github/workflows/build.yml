@@ -1,0 +1,47 @@
+name: Build Plugin Packages
+
+on:
+  workflow_dispatch:
+  push:
+    tags:
+      - "v*"
+
+jobs:
+  package:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-24.04
+            target: x86_64-unknown-linux-gnu
+            rust_target: x86_64-unknown-linux-musl
+          - os: ubuntu-24.04-arm
+            target: aarch64-unknown-linux-gnu
+            rust_target: aarch64-unknown-linux-musl
+          - os: macos-15
+            target: aarch64-apple-darwin
+            rust_target: aarch64-apple-darwin
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@1.99.1
+        with:
+          components: clippy, rustfmt
+          targets: ${{ matrix.rust_target }}
+      - name: Run checks
+        run: |
+          cargo fmt --manifest-path backend/Cargo.toml --check
+          cargo clippy --manifest-path backend/Cargo.toml --all-targets -- -D warnings
+          cargo test --manifest-path backend/Cargo.toml
+      - name: Install cpr-plugin CLI
+        run: |
+          cargo install --locked \
+            --git https://github.com/zyycn/codex-proxy-rs.git \
+            --rev 75d0d0e0f8792007d00459648dfd17655aa8a8c5 \
+            codex-proxy-plugin-cli --root .tools
+      - name: Package plugin
+        run: PLUGIN_CLI="$PWD/.tools/bin/cpr-plugin" bash scripts/package.sh "${{ matrix.target }}"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: plugin-${{ matrix.target }}
+          path: dist/*

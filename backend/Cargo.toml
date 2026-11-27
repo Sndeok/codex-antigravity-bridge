@@ -1,0 +1,37 @@
+[package]
+name = "codex-antigravity-bridge"
+version = "0.2.3"
+edition = "2024"
+license = "Apache-2.0"
+publish = false
+rust-version = "1.99.1"
+
+[dependencies]
+flate2 = "1.1"
+gateway-plugin-sdk = { git = "https://github.com/zyycn/codex-proxy-rs.git", rev = "75d0d0e0f8792007d00459648dfd17655aa8a8c5", features = ["io"] }
+gateway-protocol = { git = "https://github.com/zyycn/codex-proxy-rs.git", rev = "ef45165d8d30cfaee65558807b401541503d8aea" }
+ruzstd = "0.8"
+serde = { version = "1.0.228", features = ["derive"] }
+serde_json = { version = "1.0.150", features = ["preserve_order"] }
+tokio = { version = "1.52.3", default-features = false, features = ["io-std", "macros", "rt", "sync", "time"] }
+url = "2.5.8"
+uuid = { version = "1.23.3", features = ["v4"] }
+
+[dev-dependencies]
+tokio = { version = "1.52.3", default-features = false, features = ["io-util", "macros", "rt", "test-util"] }
+
+[lints.rust]
+warnings = "deny"
+unsafe_code = "forbid"
+
+[lints.clippy]
+all = { level = "deny", priority = 10 }
+redundant_clone = { level = "deny", priority = 9 }
+needless_collect = { level = "deny", priority = 8 }
+
+[profile.release]
+debug = false
+strip = "symbols"
+lto = "thin"
+codegen-units = 1
+panic = "abort"
