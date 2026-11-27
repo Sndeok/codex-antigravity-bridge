@@ -1,47 +1,49 @@
 # Codex Antigravity Bridge
 
-面向 [codex-proxy-rs](https://github.com/zyycn/codex-proxy-rs) `v3.56+`（实测兼容 `v3.57.1`）的社区桥接插件，在网关移除原生协议间内置转换后，通过 **全静态链接** HTTP 中间件让 Codex 等 OpenAI Responses 客户端继续调用 Antigravity（原生 GenAI）模型。
+**English** | [简体中文](README.zh-CN.md)
 
-## 核心功能
+A community HTTP middleware plugin for [codex-proxy-rs](https://github.com/zyycn/codex-proxy-rs) `v3.56+` (verified on `v3.57.1`) that restores **OpenAI Responses (HTTP SSE & WebSocket) → native GenAI (Antigravity)** bridging after `v3.56.0` removed built-in cross-protocol translation.
 
-- **全静态链接（musl + 纯 Rust `ruzstd`）**：Linux 产物零 glibc 依赖，可直接运行于 Debian、Ubuntu、Alpine 等任意 Docker 容器或宿主机。
-- **HTTP SSE + WebSocket 双模式**：
-  - `POST /v1/responses`：支持 `gzip` / `deflate` / `zstd` 请求体解压、真流式 SSE（带 EOF `response.completed` 刷新）与非流式 JSON。
-  - `GET /v1/responses`（WebSocket 升级，可通过 `enableWebSocket` 控制）：支持 Codex prewarm（`generate: false`）、`previous_response_id` 多轮续接，以及原生 OpenAI / xAI 模型转发。
-- **自动发现模型 + 思考档位变体路由**：
-  - 自动拉取 `/v1beta/models?pageSize=1000` 并向 Codex 的 `GET /v1/models?client_version=...` 注入当前 Key 授权的 GenAI / Antigravity 模型（不改动原生 OpenAI / xAI 模型）。
-  - 自动识别 `{model}-{effort}` 思考档位变体（如 `gemini-4-neon-low` / `gemini-4-neon-high`），向内部 GenAI 入口传基础分组名并写入 `generationConfig.thinkingConfig.thinkingLevel`，让宿主原生完成分组路由并在用量明细中准确显示推理强度。
-- **会话亲和、Prompt Cache 与来源 IP 观测**：
-  - 提取 Codex 会话标识并注入 Antigravity 格式的 FNV-1a 64 位有符号十进制 `sessionId` 字段，同时完成宿主账号粘性亲和与 Google 服务端 Prompt Cache 命中（不向上游透传额外会话头）。
-  - 通过 `x-real-ip` + 逐跳声明 `connection: x-real-ip` 让宿主正常记录来源 IP（用量明细与并发弹窗可见），出站前由宿主剥离，不泄露给上游。
-- **兼容 `v3.57+` 系统指令策略（`systemInstructionMode`）**：
-  - 默认 `strip`，移除客户端 `systemInstruction`，还原 `v3.55.3` / `v3.56.1` 行为，避免 `v3.57.0+` 将 Codex 系统指令拼接至 `systemInstruction` 触发 Google 上游 429；同时支持切换为 `move_to_user` 或 `preserve`。
-- **完整复用宿主能力**：插件自身不发外网请求，所有 Antigravity 调用仍由 `codex-proxy-rs` 原生执行，账号代理出口、OAuth 刷新、多账号轮询、额度与计费均不受影响。
+## Features
 
-## 版本与平台
+- **Fully Static Linux Binaries (`musl` + pure-Rust `ruzstd`)**: Zero glibc dependency on Linux `x86_64` and `aarch64`, running out of the box across Debian, Ubuntu, Alpine, and Docker images.
+- **HTTP SSE & WebSocket Support**:
+  - `POST /v1/responses`: Supports `gzip` / `deflate` / `zstd` request decompression, true streaming SSE (with EOF `response.completed` flushing), and non-streaming JSON responses.
+  - `GET /v1/responses` (WebSocket upgrade, controlled by `enableWebSocket`): Supports Codex prewarm (`generate: false`), in-memory `previous_response_id` multi-turn continuation, and forwarding for native OpenAI / xAI models.
+- **Auto Model Discovery & Reasoning-Effort Variant Routing**:
+  - Automatically queries `/v1beta/models?pageSize=1000` per Client Key and injects accessible GenAI / Antigravity models into Codex's `GET /v1/models?client_version=...` catalog without altering native OpenAI / xAI entries.
+  - Automatically discovers `{model}-{effort}` grouped reasoning variants (e.g., `gemini-4-neon-low` / `gemini-4-neon-high`), dispatches the base group name with `generationConfig.thinkingConfig.thinkingLevel`, and lets the host natively route `model -> model-{effort}` and record reasoning effort in usage logs.
+- **Session Affinity, Prompt Cache & Client IP Observability**:
+  - Extracts Codex session identifiers (`x-codex-turn-metadata`, `session-id` / `session_id`, `prompt_cache_key`, `conversation-id`) and injects an Antigravity-compatible FNV-1a signed 64-bit decimal `sessionId` into the GenAI request body for sticky account affinity and server-side Prompt Cache hits (without leaking extra session headers upstream).
+  - Forwards the real client IP via `x-real-ip` with hop-by-hop `connection: x-real-ip` so the host records source IPs in usage details and live concurrency views while stripping it before upstream egress.
+- **`v3.57+` System Instruction Handling (`systemInstructionMode`)**:
+  - Defaults to `strip`, removing client `systemInstruction` to match `v3.55.3` / `v3.56.1` behavior so the host sends only the native Antigravity platform prompt (preventing Google upstream `429 RESOURCE_EXHAUSTED` triggered when `v3.57.0+` prepends to Codex's `instructions`). Also supports `move_to_user` and `preserve`.
+- **Full Host Native Semantics**: The plugin makes no external network calls. All upstream Antigravity calls execute natively inside `codex-proxy-rs`, preserving each account's outbound proxy, OAuth refresh, account rotation/affinity, quota credits, and billing.
 
-| 项目 | 内容 |
+## Version & Platforms
+
+| Item | Details |
 | --- | --- |
-| 插件 ID | `community.codex-antigravity-bridge` |
-| 当前发布版本 | `0.2.3` |
-| 宿主版本范围（清单声明） | `codex-proxy-rs >=3.56.0, <4.0.0` |
-| 发布方式 | [GitHub Releases](https://github.com/Sndeok/codex-antigravity-bridge/releases) 附件（Linux `x86_64` / `aarch64`、macOS `aarch64`） |
-| 运行方式 | `trustedProcess` |
+| Plugin ID | `community.codex-antigravity-bridge` |
+| Current Version | `0.2.3` |
+| Host Compatibility | `codex-proxy-rs >=3.56.0, <4.0.0` |
+| Distribution | [GitHub Releases](https://github.com/Sndeok/codex-antigravity-bridge/releases) assets (Linux `x86_64` / `aarch64`, macOS `aarch64`) |
+| Runtime | `trustedProcess` |
 
-## 安装与启用
+## Installation & Setup
 
-1. 从 [Releases 页面](https://github.com/Sndeok/codex-antigravity-bridge/releases/latest) 下载对应平台的插件安装包（例如 Linux x86_64：`community.codex-antigravity-bridge-0.2.3-x86_64-unknown-linux-gnu.tar.gz`）。
-   - 如需通过 URL 来源安装，可直接填写对应 Release 附件链接，例如：
+1. Download the plugin archive for your platform from the [latest GitHub Release](https://github.com/Sndeok/codex-antigravity-bridge/releases/latest) (e.g., for Linux x86_64: `community.codex-antigravity-bridge-0.2.3-x86_64-unknown-linux-gnu.tar.gz`).
+   - For URL-based installation, paste the Release asset URL directly, e.g.:
      `https://github.com/Sndeok/codex-antigravity-bridge/releases/download/v0.2.3/community.codex-antigravity-bridge-0.2.3-x86_64-unknown-linux-gnu.tar.gz`
-2. 在 `codex-proxy-rs` 管理端打开 **插件管理**，上传该安装包（或填入 URL），预检通过后确认安装并启用实例（默认配置即可直接运行）。
-3. **关键步骤（必须配置）**：进入该插件实例的 **扩展绑定（Bindings）**，为 `community.codex-antigravity-bridge.middleware` 添加 **`http`** 阶段绑定（失败策略建议选 `delegate` 或 `reject`），然后 **发布生效**。
-4. 使用已授权 Antigravity 模型的 Client Key 接入网关，在 Codex 客户端中选择对应模型即可使用。
+2. Open **Plugins** in the `codex-proxy-rs` admin UI, upload the archive (or install from URL), verify preflight checks, and enable the plugin instance (default config works out of the box).
+3. **Required Step (Bindings)**: In the plugin instance's **Bindings**, attach `community.codex-antigravity-bridge.middleware` to the **`http`** stage (recommended failure policy: `delegate` or `reject`), then **Publish**.
+4. Connect Codex with a Client Key authorized for Antigravity models and select your model.
 
-> 宿主插件机制详见 [codex-proxy-rs 插件使用文档](https://github.com/zyycn/codex-proxy-rs/blob/main/docs/plugins.md)。
+> See the host [codex-proxy-rs plugin guide](https://github.com/zyycn/codex-proxy-rs/blob/main/docs/plugins.md) for general plugin management details.
 
-## 配置项
+## Configuration
 
-默认配置如下：
+Default configuration:
 
 ```json
 {
@@ -54,47 +56,47 @@
 }
 ```
 
-| 参数 | 说明 |
+| Option | Description |
 | --- | --- |
-| `catalogCacheSeconds` | 按 Client Key 缓存模型目录的秒数，范围 `0`–`300`；`0` 表示不缓存。 |
-| `enableWebSocket` | 接管 `GET /v1/responses` WebSocket 连接以支持 Antigravity 模型。 |
-| `includeModels` | 仅桥接指定的 GenAI 模型；空数组表示桥接当前 Key 授权的全部非原生 Responses 的 GenAI 模型。 |
-| `excludeModels` | 跳过指定模型的桥接。 |
-| `injectCodexCatalog` | 向 Codex 的 `GET /v1/models?client_version=...` 目录注入当前 Key 可用的 GenAI / Antigravity 模型。 |
-| `systemInstructionMode` | `strip`（默认）：移除客户端 `systemInstruction` 以兼容 `v3.57+`；`move_to_user`：并入首条用户消息前缀；`preserve`：原样保留。 |
+| `catalogCacheSeconds` | Per-Client-Key model catalog cache TTL in seconds (`0`–`300`; `0` disables caching). |
+| `enableWebSocket` | Intercept `GET /v1/responses` WebSocket upgrades to bridge Antigravity models over WS. |
+| `includeModels` | Optional allowlist of GenAI model IDs to bridge; empty bridges all accessible non-native-Responses GenAI models. |
+| `excludeModels` | Optional blocklist of model IDs to skip bridging. |
+| `injectCodexCatalog` | Inject accessible GenAI / Antigravity models into Codex's `GET /v1/models?client_version=...` response. |
+| `systemInstructionMode` | `strip` (default): remove client `systemInstruction` for `v3.57+` compatibility; `move_to_user`: prepend to first user message; `preserve`: forward `systemInstruction` as-is. |
 
-完整 Schema 定义见 [plugin.json](plugin.json)。
+See [plugin.json](plugin.json) for the full JSON Schema.
 
-## 校验安装包
+## Checksum Verification
 
-每个 Release 附件均附带同名 `.sha256` 校验文件，将 `.tar.gz` 与 `.sha256` 放在同一目录后执行：
+Each Release asset ships with a matching `.sha256` file. Place both files in the same directory and run:
 
 ```bash
 sha256sum -c community.codex-antigravity-bridge-0.2.3-x86_64-unknown-linux-gnu.tar.gz.sha256
 ```
 
-## 从源码构建与打包
+## Build from Source
 
-需要 Rust `1.99.1`（Linux 静态构建需安装对应的 musl 目标）：
+Requires Rust `1.99.1` (and the corresponding `musl` target for static Linux builds):
 
 ```bash
 rustup target add x86_64-unknown-linux-musl
 
-# 1. 运行格式、静态检查与单元测试
+# 1. Format, lint, and unit tests
 cargo fmt --manifest-path backend/Cargo.toml --check
 cargo clippy --manifest-path backend/Cargo.toml --all-targets -- -D warnings
 cargo test --manifest-path backend/Cargo.toml
 
-# 2. 安装与 v3.56+ 匹配的打包 CLI（codex-proxy-plugin-cli）
+# 2. Install the matching codex-proxy-plugin-cli
 cargo install --locked \
   --git https://github.com/zyycn/codex-proxy-rs.git \
   --rev 75d0d0e0f8792007d00459648dfd17655aa8a8c5 \
   codex-proxy-plugin-cli --root .tools
 
-# 3. 静态编译并生成 dist/*.tar.gz 与 dist/*.sha256
+# 3. Build static binary and package dist/*.tar.gz + dist/*.sha256
 PLUGIN_CLI="$PWD/.tools/bin/cpr-plugin" bash scripts/package.sh x86_64-unknown-linux-gnu
 ```
 
-## 许可证
+## License
 
-本项目基于 [Apache-2.0](LICENSE) 许可证开源。
+Licensed under the [Apache-2.0](LICENSE) License.
