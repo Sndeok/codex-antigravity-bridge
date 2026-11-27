@@ -1,0 +1,96 @@
+{
+  "manifestVersion": 2,
+  "name": "codex-antigravity-bridge",
+  "displayName": "Codex Antigravity Bridge",
+  "publisher": "community",
+  "version": "0.2.3",
+  "description": "在 v3.56+ 通过 HTTP 中间件桥接 Codex Responses（HTTP/WS）与网关内部原生 GenAI（Antigravity）模型，支持自动发现模型与思考档位变体路由",
+  "license": "Apache-2.0",
+  "author": "codex-antigravity-bridge",
+  "engines": {
+    "codex-proxy-rs": ">=3.56.0, <4.0.0"
+  },
+  "main": "bin/plugin",
+  "runtime": "trustedProcess",
+  "contributes": {
+    "middleware": {
+      "id": "community.codex-antigravity-bridge.middleware",
+      "version": 6,
+      "stages": [
+        "http"
+      ],
+      "inputFormats": [
+        "http"
+      ],
+      "outputFormats": [
+        "http"
+      ]
+    }
+  },
+  "configurationSchema": {
+    "additionalProperties": false,
+    "properties": {
+      "catalogCacheSeconds": {
+        "default": 15,
+        "description": "按 Client Key 缓存模型目录的秒数（0 表示不缓存）",
+        "maximum": 300,
+        "minimum": 0,
+        "type": "integer"
+      },
+      "enableWebSocket": {
+        "default": true,
+        "description": "是否接管 GET /v1/responses WebSocket 连接以在 WS 模式下支持 Antigravity 模型（OpenAI/xAI 模型将通过内部 HTTP SSE 转发）",
+        "type": "boolean"
+      },
+      "excludeModels": {
+        "default": [],
+        "description": "可选：跳过桥接的模型列表",
+        "items": {
+          "maxLength": 256,
+          "minLength": 1,
+          "type": "string"
+        },
+        "type": "array"
+      },
+      "includeModels": {
+        "default": [],
+        "description": "可选：仅桥接列表中的 GenAI 模型（为空时桥接当前 Key 授权的全部非原生 Responses 的 GenAI 模型）",
+        "items": {
+          "maxLength": 256,
+          "minLength": 1,
+          "type": "string"
+        },
+        "type": "array"
+      },
+      "injectCodexCatalog": {
+        "default": true,
+        "description": "是否向 Codex 的 GET /v1/models?client_version=... 列表注入当前 Key 可用的 GenAI/Antigravity 模型",
+        "type": "boolean"
+      },
+      "systemInstructionMode": {
+        "default": "strip",
+        "description": "Codex 系统指令（instructions/developer）处理策略：strip=移除以还原 v3.55/v3.56 行为并避免 v3.57+ 触发 Google 上游 429（推荐）；move_to_user=移入首条用户消息；preserve=保留到 systemInstruction",
+        "enum": [
+          "strip",
+          "move_to_user",
+          "preserve"
+        ],
+        "type": "string"
+      }
+    },
+    "type": "object"
+  },
+  "secretFields": [],
+  "resources": {},
+  "state": [],
+  "package": {
+    "protocolVersion": 7,
+    "target": {
+      "os": "linux",
+      "architecture": "x86_64"
+    },
+    "files": {
+      "bin/plugin": "4f2bcb33bd8660b468645b19df7304ced81e8583782007aefb1b40641b16756f"
+    }
+  }
+}

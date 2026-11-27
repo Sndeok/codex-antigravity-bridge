@@ -33,7 +33,7 @@
 3. 通过预检后，确认插件信息，完成安装并启用。
 4. 使用已授权 Antigravity 模型的 Client Key 接入网关，在客户端选择对应模型。
 
-支持 GitHub 来源安装的宿主，也可填写仓库 `Sndeok/codex-antigravity-bridge`，并指定标签 `v0.2.3`。
+使用 URL 来源安装时，可填写这个固定版本的[安装包地址](https://raw.githubusercontent.com/Sndeok/codex-antigravity-bridge/v0.2.3/packages/community.codex-antigravity-bridge-0.2.3-x86_64-unknown-linux-gnu.tar.gz)。原始安装包保存在仓库的 [packages](packages) 目录。
 
 安装与配置入口以宿主的[插件使用文档](https://github.com/zyycn/codex-proxy-rs/blob/main/docs/plugins.md)为准。
 
@@ -65,7 +65,7 @@
 
 ## 校验安装包
 
-Release 附带 `SHA256SUMS`。将它与安装包放在同一目录后执行：
+仓库提供 [SHA256SUMS](SHA256SUMS)，Release 页面同时提供校验文件下载链接。将它与安装包放在同一目录后执行：
 
 ```bash
 sha256sum -c SHA256SUMS
